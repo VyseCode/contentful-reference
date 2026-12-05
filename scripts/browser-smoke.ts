@@ -46,8 +46,20 @@ async function main() {
     const createdType = await typeResponse.json() as { _id: string; name: string };
     contentTypeId = createdType._id;
     await page.getByRole("heading", { name: "Content types", exact: true }).waitFor();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
 
     assert.equal(createdType.name, typeName, "created content type name should be persisted");
+    await page.locator(".type-card").filter({ hasText: typeName }).locator(".type-card-title").click();
+    await page.locator(".modal-card form .form-grid input").nth(1).fill("Updated by the browser smoke test");
+    const typeUpdatePromise = page.waitForResponse((response) =>
+      response.url().endsWith(`/api/content-types/${contentTypeId}`) && response.request().method() === "PATCH",
+    );
+    await page.getByRole("button", { name: "Save changes" }).click();
+    const updatedTypeResponse = await typeUpdatePromise;
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(updatedTypeResponse.status(), 200, "content type should be editable");
+    const updatedType = await updatedTypeResponse.json() as { description: string };
+    assert.equal(updatedType.description, "Updated by the browser smoke test");
 
     await clickNav(page, "Entries");
     await page.locator(".type-menu-wrap > button").click();
