@@ -428,7 +428,6 @@ button { cursor: pointer; }
 .picker-entry-title small { display:block;margin-top:2px;color:#a2acb5;font:8px ui-monospace,SFMono-Regular,monospace; }
 .picker-empty { padding:15px;color:#8795a2;text-align:center;font-size:10px; }
 .toast { position:fixed;z-index:50;top:69px;right:25px;display:flex;align-items:center;gap:14px;max-width:min(420px,calc(100vw - 30px));padding:10px 12px;border:1px solid #d7e9dd;border-radius:6px;color:#3b7451;background:#f4fbf6;box-shadow:0 6px 20px #243b5218;font-size:10px;pointer-events:none; }
-.toast button { display:grid;place-items:center;padding:1px;border:0;color:#76927f;background:transparent;pointer-events:auto; }
 .toast-error { border-color:#f0d7d7;color:#a13f3f;background:#fff7f7; }
 .error-banner { display:flex;align-items:center;gap:8px;margin:15px 30px 0;padding:9px 11px;border:1px solid #efd6d6;border-radius:5px;color:#9f4141;background:#fff8f8;font-size:10px; }
 .error-banner button { margin-left:auto;border:0;color:#1769e0;background:none;font-size:10px; }

@@ -111,6 +111,12 @@ export default function Workspace() {
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const selectedEntry = bundle.entries.find((entry) => entry._id === selectedId) ?? null;
   const selectedType = selectedEntry ? bundle.contentTypes.find((type) => type._id === selectedEntry.typeId) ?? null : null;
   const visibleEntries = useMemo(() => bundle.entries.filter((entry) => {
@@ -241,7 +247,7 @@ export default function Workspace() {
         </header>
 
         {loadError && <div className="error-banner"><CircleHelp size={17} /><span>{loadError}</span><button onClick={() => void refresh()}>Retry</button></div>}
-        {notice && <div className={`toast ${notice.includes("failed") || notice.includes("required") || notice.includes("could not") || notice.includes("Complete") ? "toast-error" : ""}`} role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
+        {notice && <div className={`toast ${notice.includes("failed") || notice.includes("required") || notice.includes("could not") || notice.includes("Complete") ? "toast-error" : ""}`} role="status">{notice}</div>}
 
         {selectedEntry && selectedType && view === "entries" ? (
           <EntryEditor
