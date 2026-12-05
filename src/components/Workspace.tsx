@@ -4,9 +4,9 @@ import {
   Activity, Archive, ArrowLeft, ArrowRight, Bell, BookOpen, Box, Braces, CalendarClock,
   Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Copy,
   FileImage, FilePlus2, Filter, Globe2, LayoutGrid, ListFilter, LoaderCircle, MoreHorizontal,
-  PanelRight, Plus, Search, Settings2, Sparkles, Tag, Trash2, Upload, X,
+  PanelRight, Plus, Search, Settings2, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AssetRecord, ContentField, ContentTypeRecord, EntryRecord, FieldKind, ReleaseRecord, SpaceRecord } from "@/lib/types";
 
 type View = "entries" | "types" | "assets" | "releases" | "activity";
@@ -73,6 +73,8 @@ export default function Workspace() {
   const [assetModal, setAssetModal] = useState(false);
   const [releaseModal, setReleaseModal] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
   const [typeFormError, setTypeFormError] = useState("");
   const [assetFormError, setAssetFormError] = useState("");
@@ -97,6 +99,17 @@ export default function Workspace() {
   // Initial bootstrap synchronizes this client with the server workspace.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
 
   const selectedEntry = bundle.entries.find((entry) => entry._id === selectedId) ?? null;
   const selectedType = selectedEntry ? bundle.contentTypes.find((type) => type._id === selectedEntry.typeId) ?? null : null;
@@ -176,11 +189,11 @@ export default function Workspace() {
   };
 
   const nav = (
-    <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
+    <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <div className="sidebar-brand">
         <div className="contentful-logo">C</div>
         <span>Contentful</span>
-        <button className="icon-btn sidebar-collapse" aria-label="Collapse navigation"><PanelRight size={16} /></button>
+        <button className="icon-btn sidebar-collapse" aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => setSidebarCollapsed((value) => !value)}><PanelRight size={16} /></button>
       </div>
       <button className="space-switcher" onClick={() => setNotice("This demo has one local space: Acme Studio.")}>
         <span className="space-avatar">A</span>
@@ -198,8 +211,8 @@ export default function Workspace() {
         <button className={`nav-item ${view === "activity" ? "active" : ""}`} onClick={() => changeView("activity")}><Activity size={17} /><span>Activity</span></button>
       </div>
       <div className="sidebar-bottom">
-        <button className="nav-item"><Settings2 size={17} /><span>Settings</span></button>
-        <button className="nav-item"><CircleHelp size={17} /><span>Help center</span><ArrowRight className="nav-trailing" size={14} /></button>
+        <button className="nav-item" onClick={() => setNotice("Space settings are managed locally in this reference demo.")}><Settings2 size={17} /><span>Settings</span></button>
+        <button className="nav-item" onClick={() => setNotice("This local reference workspace does not connect to external help services.")}><CircleHelp size={17} /><span>Help center</span><ArrowRight className="nav-trailing" size={14} /></button>
         <div className="user-chip"><div className="user-avatar">JD</div><div><strong>Jamie Davis</strong><small>Content editor</small></div><MoreHorizontal size={17} /></div>
       </div>
     </aside>
@@ -220,9 +233,9 @@ export default function Workspace() {
             <div className="breadcrumbs"><span>{bundle.space?.name ?? "Acme Studio"}</span><ChevronRight size={14} /><strong>{viewTitle(view)}</strong>{selectedEntry && <><ChevronRight size={14} /><span className="breadcrumb-entry">{selectedEntry.title}</span></>}</div>
           </div>
           <div className="topbar-right">
-            <label className="global-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search content" /><kbd>⌘ K</kbd></label>
+            <label className="global-search"><Search size={16} /><input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search content" /><kbd>⌘ K</kbd></label>
             <label className="environment-picker"><span className="env-dot" /><select value={environment} onChange={(event) => setEnvironment(event.target.value)} aria-label="Environment">{(bundle.space?.environments ?? ["master"]).map((env) => <option key={env}>{env}</option>)}</select><ChevronDown size={14} /></label>
-            <button className="icon-btn notification-btn" aria-label="Notifications"><Bell size={17} /><i /></button>
+            <button className="icon-btn notification-btn" aria-label="Notifications" onClick={() => setNotice("You’re all caught up in this demo space.")}><Bell size={17} /><i /></button>
             <div className="top-user-avatar">JD</div>
           </div>
         </header>
@@ -258,6 +271,7 @@ export default function Workspace() {
             onSelect={(id) => { setSelectedId(id); setShowPreview(false); }}
             onCreate={() => void createEntry()}
             onCreateType={() => setTypeModal("new")}
+            onShowTypes={() => changeView("types")}
             onTypeMenu={() => setShowTypeMenu((value) => !value)}
             typeMenuOpen={showTypeMenu}
             onPickType={(id) => { setTypeFilter(id); setShowTypeMenu(false); }}
@@ -335,12 +349,12 @@ function viewTitle(view: View) {
 }
 
 function EntriesView({
-  contentTypes, entries, selectedType, status, query, onStatus, onSelect, onCreate, onCreateType,
+  contentTypes, entries, selectedType, status, query, onStatus, onSelect, onCreate, onCreateType, onShowTypes,
   onTypeMenu, typeMenuOpen, onPickType,
 }: {
   contentTypes: ContentTypeRecord[]; entries: EntryRecord[]; selectedType: string; status: string; query: string;
   onStatus: (value: string) => void; onSelect: (id: string) => void;
-  onCreate: () => void; onCreateType: () => void; onTypeMenu: () => void; typeMenuOpen: boolean; onPickType: (id: string) => void;
+  onCreate: () => void; onCreateType: () => void; onShowTypes: () => void; onTypeMenu: () => void; typeMenuOpen: boolean; onPickType: (id: string) => void;
 }) {
   const [sort, setSort] = useState<"updatedAt" | "title">("updatedAt");
   const sortedEntries = [...entries].sort((a, b) => sort === "title" ? a.title.localeCompare(b.title) : b.updatedAt.localeCompare(a.updatedAt));
@@ -351,23 +365,22 @@ function EntriesView({
         <div className="heading-actions"><button className="button button-secondary" onClick={onCreateType}><Plus size={16} /> Content type</button><button className="button button-primary" onClick={onCreate}><Plus size={17} /> Create entry</button></div>
       </div>
       <div className="content-toolbar">
-        <div className="toolbar-tabs"><button className="toolbar-tab active"><FilePlus2 size={15} /> Entries <span>{entries.length}</span></button><button className="toolbar-tab" onClick={onCreateType}><Braces size={15} /> Content types</button></div>
+        <div className="toolbar-tabs"><span className="toolbar-tab active"><FilePlus2 size={15} /> Entries <span>{entries.length}</span></span><button className="toolbar-tab" onClick={onShowTypes}><Braces size={15} /> Content types</button></div>
         <div className="toolbar-filter-row">
           <div className="type-menu-wrap">
             <button className={`filter-button ${selectedType !== "all" ? "filter-selected" : ""}`} onClick={onTypeMenu}><Box size={15} />{selectedType === "all" ? "All content types" : contentTypes.find((type) => type._id === selectedType)?.name}<ChevronDown size={14} /></button>
             {typeMenuOpen && <div className="popover type-popover"><button onClick={() => onPickType("all")}>All content types</button>{contentTypes.map((type) => <button key={type._id} onClick={() => onPickType(type._id)}>{type.name}<span>{entries.filter((entry) => entry.typeId === type._id).length}</span></button>)}{contentTypes.length === 0 && <button onClick={onCreateType}>Create your first content type</button>}</div>}
           </div>
           <label className="filter-button status-select"><ListFilter size={15} /><select value={status} onChange={(event) => onStatus(event.target.value)}><option value="all">Any status</option><option value="draft">Draft</option><option value="published">Published</option></select><ChevronDown size={14} /></label>
-          <button className="filter-button compact-filter"><Filter size={15} /> Filters</button>
         </div>
       </div>
       <div className="table-card">
-        <div className="table-meta"><span>{query ? `${entries.length} matching entries` : `${entries.length} entries`}</span><button className="view-options" aria-label="Table options"><MoreHorizontal size={18} /></button></div>
+        <div className="table-meta"><span>{query ? `${entries.length} matching entries` : `${entries.length} entries`}</span><span className="table-meta-hint">Updated recently</span></div>
         {entries.length === 0 ? <EmptyState title={query ? "No matching entries" : "No entries yet"} detail={query ? "Try a different search term or filter." : "Create an entry to start building your content library."} action={query ? undefined : onCreate} actionLabel="Create entry" /> :
-          <div className="table-scroll"><table className="entry-table"><thead><tr><th className="check-col"><input type="checkbox" aria-label="Select all entries" /></th><th><button onClick={() => setSort(sort === "title" ? "updatedAt" : "title")}>Title <span className="sort-caret">↕</span></button></th><th>Content type</th><th>Status</th><th>Updated</th><th className="more-col" /></tr></thead>
+          <div className="table-scroll"><table className="entry-table"><thead><tr><th><button onClick={() => setSort(sort === "title" ? "updatedAt" : "title")}>Title <span className="sort-caret">↕</span></button></th><th>Content type</th><th>Status</th><th>Updated</th></tr></thead>
             <tbody>{sortedEntries.map((entry) => {
               const type = contentTypes.find((item) => item._id === entry.typeId);
-              return <tr key={entry._id} onClick={() => onSelect(entry._id)}><td className="check-col"><input type="checkbox" aria-label={`Select ${entry.title}`} onClick={(event) => event.stopPropagation()} /></td><td><button className="entry-title-link" onClick={() => onSelect(entry._id)}><span className="entry-type-icon">{type?.name.slice(0, 1) ?? "C"}</span><span>{entry.title}</span></button></td><td><span className="type-chip">{type?.name ?? "Unknown"}</span></td><td><StatusBadge status={entry.status} /></td><td className="date-cell">{displayDate(entry.updatedAt)}</td><td className="more-col"><button className="icon-btn row-more" aria-label={`More actions for ${entry.title}`}><MoreHorizontal size={17} /></button></td></tr>;
+              return <tr key={entry._id} onClick={() => onSelect(entry._id)}><td><button className="entry-title-link" onClick={() => onSelect(entry._id)}><span className="entry-type-icon">{type?.name.slice(0, 1) ?? "C"}</span><span>{entry.title}</span></button></td><td><span className="type-chip">{type?.name ?? "Unknown"}</span></td><td><StatusBadge status={entry.status} /></td><td className="date-cell">{displayDate(entry.updatedAt)}</td></tr>;
             })}</tbody></table></div>}
         <div className="table-footer"><span>Showing <strong>{entries.length}</strong> {entries.length === 1 ? "entry" : "entries"}</span><div><button className="icon-btn" disabled><ChevronLeft size={15} /></button><span className="page-number">1</span><button className="icon-btn" disabled><ChevronRight size={15} /></button></div></div>
       </div>
@@ -397,7 +410,6 @@ function EntryEditor({
   const setFieldValue = (field: ContentField, value: unknown) => {
     const fieldLocale = field.localized ? locale : "en-US";
     setFields((current) => ({ ...current, [field.id]: { ...(current[field.id] ?? {}), [fieldLocale]: value } }));
-    if (field.id === "title" || field.name.toLowerCase() === "title") setTitle(String(value ?? ""));
     setDirty(true);
     setFieldError("");
   };
@@ -406,6 +418,15 @@ function EntryEditor({
     if (!title.trim()) { setFieldError("Entry title is required."); return; }
     const result = await onSave({ title: title.trim(), fields });
     if (result) setDirty(false);
+    return result;
+  };
+  const runAction = async (action: "publish" | "unpublish" | "duplicate" | "delete") => {
+    if (dirty && action !== "delete") {
+      const saved = await save();
+      if (!saved) return;
+      if (action === "unpublish") return;
+    }
+    onAction(action);
   };
 
   const valueFor = (field: ContentField) => {
@@ -430,9 +451,9 @@ function EntryEditor({
           <button className={`button button-secondary ${showPreview ? "button-active" : ""}`} onClick={onPreview}><PanelRight size={15} /> {showPreview ? "Hide preview" : "Preview"}</button>
           <button className="button button-primary" onClick={() => void save()} disabled={busy || !dirty}>{busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
           <div className="action-menu-wrap"><button className="button button-secondary square-button" onClick={() => setShowActions((value) => !value)} aria-label="Entry actions"><MoreHorizontal size={17} /></button>{showActions && <div className="popover action-popover">
-            <button onClick={() => { setShowActions(false); onAction("duplicate"); }}><Copy size={15} /> Duplicate entry</button>
-            {entry.status === "published" ? <button onClick={() => { setShowActions(false); onAction("unpublish"); }}><Archive size={15} /> Unpublish</button> : <button onClick={() => { setShowActions(false); onAction("publish"); }}><CheckCircle2 size={15} /> Publish</button>}
-            <button className="danger-menu" onClick={() => { setShowActions(false); onAction("delete"); }}><Trash2 size={15} /> Delete entry</button>
+            <button onClick={() => { setShowActions(false); void runAction("duplicate"); }}><Copy size={15} /> Duplicate entry</button>
+            {entry.status === "published" ? <button onClick={() => { setShowActions(false); void runAction("unpublish"); }}><Archive size={15} /> Unpublish</button> : <button onClick={() => { setShowActions(false); void runAction("publish"); }}><CheckCircle2 size={15} /> Publish</button>}
+            <button className="danger-menu" onClick={() => { setShowActions(false); void runAction("delete"); }}><Trash2 size={15} /> Delete entry</button>
           </div>}</div>
         </div>
       </div>
@@ -459,11 +480,11 @@ function EntryEditor({
           </div>
         </div>
         <aside className="editor-inspector">
-          <div className="inspector-card"><div className="inspector-heading"><h3>Publishing</h3><button className="icon-btn" aria-label="Publishing options"><MoreHorizontal size={17} /></button></div><div className="publish-state"><StatusBadge status={entry.status} /><p>{entry.status === "published" ? `Published ${displayDate(entry.publishedAt)}` : "This entry is a draft and is not live."}</p></div><button className={`button ${entry.status === "published" ? "button-secondary full-button" : "button-primary full-button"}`} onClick={() => onAction(entry.status === "published" ? "unpublish" : "publish")} disabled={busy}>{entry.status === "published" ? <><Archive size={15} /> Unpublish</> : <><CheckCircle2 size={15} /> Publish changes</>}</button></div>
-          <div className="inspector-card"><div className="inspector-heading"><h3>Details</h3><button className="icon-btn"><MoreHorizontal size={17} /></button></div><dl className="detail-list"><div><dt>Content type</dt><dd><span className="tiny-type">{contentType.name.slice(0, 1)}</span>{contentType.name}</dd></div><div><dt>Entry ID</dt><dd className="mono">{entry._id.slice(0, 15)}…</dd></div><div><dt>Created</dt><dd>{displayDate(entry.createdAt)}</dd></div><div><dt>Locale</dt><dd><Globe2 size={13} /> {locale}</dd></div></dl></div>
+          <div className="inspector-card"><div className="inspector-heading"><h3>Publishing</h3></div><div className="publish-state"><StatusBadge status={entry.status} /><p>{entry.status === "published" ? `Published ${displayDate(entry.publishedAt)}` : "This entry is a draft and is not live."}</p></div><button className={`button ${entry.status === "published" ? "button-secondary full-button" : "button-primary full-button"}`} onClick={() => void runAction(entry.status === "published" ? "unpublish" : "publish")} disabled={busy}>{entry.status === "published" ? <><Archive size={15} /> Unpublish</> : <><CheckCircle2 size={15} /> Publish changes</>}</button></div>
+          <div className="inspector-card"><div className="inspector-heading"><h3>Details</h3></div><dl className="detail-list"><div><dt>Content type</dt><dd><span className="tiny-type">{contentType.name.slice(0, 1)}</span>{contentType.name}</dd></div><div><dt>Entry ID</dt><dd className="mono">{entry._id.slice(0, 15)}…</dd></div><div><dt>Created</dt><dd>{displayDate(entry.createdAt)}</dd></div><div><dt>Locale</dt><dd><Globe2 size={13} /> {locale}</dd></div></dl></div>
           <div className="inspector-card"><div className="inspector-heading"><h3>References</h3><span className="reference-count">{relatedValues.length}</span></div>{relatedValues.length ? <div className="reference-list">{relatedValues.map(({ field, target, asset }) => <div className="reference-item" key={field.id}><span className="reference-icon">{asset ? <FileImage size={15} /> : <ArrowRight size={14} />}</span><span><small>{field.name}</small><strong>{target?.title ?? asset?.title}</strong></span></div>)}</div> : <p className="inspector-empty">Linked entries and assets will appear here.</p>}</div>
         </aside>
-        {showPreview && <aside className="preview-pane"><div className="preview-header"><div><span className="preview-dot" /> Live preview <small>{locale}</small></div><button className="icon-btn" onClick={onPreview} aria-label="Close preview"><X size={16} /></button></div><article className="preview-article"><span className="preview-label">{contentType.name}</span><h2>{String(fields.title?.[locale] ?? title)}</h2><p className="preview-summary">{String(fields.summary?.[locale] ?? "")}</p><div className="preview-byline">By {String(entries.find((item) => item._id === fields.author?.["en-US"])?.title ?? "Editorial team")} · {displayDate(entry.publishedAt ?? entry.updatedAt)}</div><div className="preview-rule" /><p className="preview-body">{String(fields.body?.[locale] ?? "Your rich text content will appear here as a reader sees it.")}</p><button className="preview-read">Continue reading <ArrowRight size={14} /></button></article></aside>}
+        {showPreview && <aside className="preview-pane"><div className="preview-header"><div><span className="preview-dot" /> Live preview <small>{locale}</small></div><button className="icon-btn" onClick={onPreview} aria-label="Close preview"><X size={16} /></button></div><article className="preview-article"><span className="preview-label">{contentType.name}</span><h2>{String(fields.title?.[locale] ?? title)}</h2><p className="preview-summary">{String(fields.summary?.[locale] ?? "")}</p><div className="preview-byline">By {String(entries.find((item) => item._id === fields.author?.["en-US"])?.title ?? "Editorial team")} · {displayDate(entry.publishedAt ?? entry.updatedAt)}</div><div className="preview-rule" /><p className="preview-body">{String(fields.body?.[locale] ?? "Your rich text content will appear here as a reader sees it.")}</p></article></aside>}
       </div>
     </section>
   );
@@ -477,17 +498,31 @@ function FieldEditor({
 }) {
   const stringValue = typeof value === "string" ? value : value == null ? "" : String(value);
   const referenceOptions = field.referenceType === "asset" ? assets : options;
+  const richTextRef = useRef<HTMLTextAreaElement>(null);
+  const formatSelection = (prefix: string, suffix = prefix) => {
+    const textarea = richTextRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = stringValue.slice(start, end) || "text";
+    const next = `${stringValue.slice(0, start)}${prefix}${selected}${suffix}${stringValue.slice(end)}`;
+    onChange(next);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    });
+  };
   return (
     <div className="field-row">
       <div className="field-label-col"><label htmlFor={`field-${field.id}`}><span className="field-type-icon">{kindIcons[field.kind]}</span>{field.name}{field.required && <span className="required-star">*</span>}</label><span className="field-key">{field.id}</span>{field.helpText && <p className="field-help">{field.helpText}</p>}</div>
       <div className="field-input-col">
-        {field.kind === "richText" ? <div className="rich-editor"><div className="rich-toolbar"><button type="button" aria-label="Bold"><strong>B</strong></button><button type="button" aria-label="Italic"><em>I</em></button><button type="button" aria-label="Heading">H</button><span /><button type="button" aria-label="Bulleted list">☷</button><button type="button" aria-label="Link">↗</button><small>Paragraph</small></div><textarea id={`field-${field.id}`} rows={index === 0 ? 5 : 6} value={stringValue} onChange={(event) => onChange(event.target.value)} placeholder="Start writing…" /></div>
-          : field.kind === "reference" ? <div className="reference-select-wrap"><select id={`field-${field.id}`} value={stringValue} onChange={(event) => onChange(event.target.value)}><option value="">Select {field.referenceType === "asset" ? "an asset" : "an entry"}</option>{referenceOptions.map((option) => <option key={option._id} value={option._id}>{option.title}</option>)}</select><ChevronDown size={15} /><button type="button" className="reference-browse" onClick={() => document.getElementById(`field-${field.id}`)?.focus()}><Search size={14} /> Browse</button></div>
+        {field.kind === "richText" ? <div className="rich-editor"><div className="rich-toolbar"><button type="button" aria-label="Bold" onClick={() => formatSelection("**")}><strong>B</strong></button><button type="button" aria-label="Italic" onClick={() => formatSelection("*")}><em>I</em></button><button type="button" aria-label="Heading" onClick={() => formatSelection("## ", "")}>H</button><span /><button type="button" aria-label="Bulleted list" onClick={() => formatSelection("- ", "")}>☷</button><button type="button" aria-label="Link" onClick={() => formatSelection("[", "](https://)")}>↗</button><small>Markdown blocks</small></div><textarea ref={richTextRef} id={`field-${field.id}`} rows={index === 0 ? 5 : 6} value={stringValue} onChange={(event) => onChange(event.target.value)} placeholder="Start writing…" /></div>
+          : field.kind === "reference" ? <div className="reference-select-wrap"><select id={`field-${field.id}`} value={stringValue} onChange={(event) => onChange(event.target.value)}><option value="">Select {field.referenceType === "asset" ? "an asset" : "an entry"}</option>{referenceOptions.map((option) => <option key={option._id} value={option._id}>{option.title}</option>)}</select><ChevronDown size={15} /></div>
           : field.kind === "boolean" ? <label className="toggle-field" htmlFor={`field-${field.id}`}><input id={`field-${field.id}`} type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} /><span className="toggle-track"><i /></span><span>{Boolean(value) ? "Yes" : "No"}</span></label>
           : field.kind === "number" ? <input id={`field-${field.id}`} className="field-input" type="number" value={stringValue} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} placeholder="Enter a number" />
           : field.kind === "date" ? <input id={`field-${field.id}`} className="field-input date-input" type="date" value={stringValue.slice(0, 10)} onChange={(event) => onChange(event.target.value)} />
           : <input id={`field-${field.id}`} className="field-input" type="text" value={stringValue} onChange={(event) => onChange(event.target.value)} placeholder={`Enter ${field.name.toLowerCase()}`} />}
-        <div className="field-meta"><span>{field.localized ? <><Globe2 size={12} /> Localized · {locale}</> : <><Globe2 size={12} /> Not localized</>}</span><button type="button" className="field-more" aria-label={`More settings for ${field.name}`}><MoreHorizontal size={15} /></button></div>
+        <div className="field-meta"><span>{field.localized ? <><Globe2 size={12} /> Localized · {locale}</> : <><Globe2 size={12} /> Not localized</>}</span></div>
       </div>
     </div>
   );
@@ -516,8 +551,8 @@ function AssetsView({ assets, query, onAdd }: { assets: AssetRecord[]; query: st
   const filtered = assets.filter((asset) => `${asset.title} ${asset.fileName}`.toLowerCase().includes(search));
   return <section className="page-content">
     <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-icon"><FileImage size={14} /></span> LIBRARY</div><h1>Media</h1><p>Organize and reuse visual assets across your content.</p></div><button className="button button-primary" onClick={onAdd}><Upload size={16} /> Add asset</button></div>
-    <div className="media-toolbar"><div className="toolbar-tabs"><button className="toolbar-tab active"><LayoutGrid size={15} /> All assets <span>{assets.length}</span></button><button className="toolbar-tab"><Tag size={15} /> Collections</button></div><label className="media-search"><Search size={15} /><input value={assetQuery} onChange={(event) => setAssetQuery(event.target.value)} placeholder="Search assets" /></label></div>
-    {filtered.length ? <div className="asset-grid">{filtered.map((asset, index) => <article className="asset-card" key={asset._id}><div className="asset-art" style={{ backgroundColor: asset.color }}><div className={`asset-illustration asset-illustration-${index % 4}`}><div className="asset-sun" /><div className="asset-hill one" /><div className="asset-hill two" /><div className="asset-frame" /></div><button className="asset-more icon-btn"><MoreHorizontal size={17} /></button></div><div className="asset-details"><div><strong>{asset.title}</strong><span>{asset.fileName}</span></div><span className="asset-type-icon"><FileImage size={14} /></span></div><div className="asset-meta">{asset.dimensions} <span>·</span> SVG <span>·</span> {displayDate(asset.createdAt)}</div></article>)}</div> : <EmptyState title={search ? "No assets found" : "Your library is empty"} detail={search ? "Try a different search." : "Add a synthetic asset to your local media library."} action={search ? undefined : onAdd} actionLabel="Add asset" />}
+    <div className="media-toolbar"><div className="toolbar-tabs"><span className="toolbar-tab active"><LayoutGrid size={15} /> All assets <span>{assets.length}</span></span></div><label className="media-search"><Search size={15} /><input value={assetQuery} onChange={(event) => setAssetQuery(event.target.value)} placeholder="Search assets" /></label></div>
+    {filtered.length ? <div className="asset-grid">{filtered.map((asset, index) => <article className="asset-card" key={asset._id}><div className="asset-art" style={{ backgroundColor: asset.color }}><div className={`asset-illustration asset-illustration-${index % 4}`}><div className="asset-sun" /><div className="asset-hill one" /><div className="asset-hill two" /><div className="asset-frame" /></div></div><div className="asset-details"><div><strong>{asset.title}</strong><span>{asset.fileName}</span></div><span className="asset-type-icon"><FileImage size={14} /></span></div><div className="asset-meta">{asset.dimensions} <span>·</span> SVG <span>·</span> {displayDate(asset.createdAt)}</div></article>)}</div> : <EmptyState title={search ? "No assets found" : "Your library is empty"} detail={search ? "Try a different search." : "Add a synthetic asset to your local media library."} action={search ? undefined : onAdd} actionLabel="Add asset" />}
   </section>;
 }
 
@@ -540,7 +575,7 @@ function ActivityView({ entries, releases }: { entries: EntryRecord[]; releases:
   ].sort((a, b) => b.time.localeCompare(a.time));
   return <section className="page-content">
     <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-icon"><Activity size={14} /></span> HISTORY</div><h1>Activity</h1><p>A local timeline of recent content changes.</p></div><button className="button button-secondary" onClick={() => window.location.reload()}><Activity size={15} /> Refresh activity</button></div>
-    <div className="activity-layout"><div className="activity-card"><div className="activity-card-heading"><div><h2>Recent activity</h2><p>Actions across this space</p></div><button className="filter-button"><Filter size={14} /> All activity</button></div>{events.length ? <div className="timeline">{events.map((event) => <div className="timeline-item" key={event.id}><div className={`timeline-marker ${event.type}`}><Activity size={14} /></div><div className="timeline-copy"><p><strong>Jamie Davis</strong> {event.label} <a>{event.subject}</a></p><span>{displayDate(event.time)} · Acme Studio / master</span></div><MoreHorizontal size={17} className="timeline-more" /></div>)}</div> : <EmptyState title="Nothing here yet" detail="Changes to entries and releases will appear here." />}</div><aside className="activity-aside"><div className="activity-aside-icon"><Sparkles size={18} /></div><h3>Made for teams</h3><p>Keep track of the work happening across your content workspace.</p><div className="activity-aside-stat"><span>Content items</span><strong>{entries.length}</strong></div><div className="activity-aside-stat"><span>Scheduled releases</span><strong>{releases.filter((item) => item.status === "scheduled").length}</strong></div></aside></div>
+    <div className="activity-layout"><div className="activity-card"><div className="activity-card-heading"><div><h2>Recent activity</h2><p>Actions across this space</p></div><span className="filter-button"><Filter size={14} /> All activity</span></div>{events.length ? <div className="timeline">{events.map((event) => <div className="timeline-item" key={event.id}><div className={`timeline-marker ${event.type}`}><Activity size={14} /></div><div className="timeline-copy"><p><strong>Jamie Davis</strong> {event.label} <span className="activity-subject">{event.subject}</span></p><span>{displayDate(event.time)} · Acme Studio / master</span></div><MoreHorizontal size={17} className="timeline-more" /></div>)}</div> : <EmptyState title="Nothing here yet" detail="Changes to entries and releases will appear here." />}</div><aside className="activity-aside"><div className="activity-aside-icon"><Sparkles size={18} /></div><h3>Made for teams</h3><p>Keep track of the work happening across your content workspace.</p><div className="activity-aside-stat"><span>Content items</span><strong>{entries.length}</strong></div><div className="activity-aside-stat"><span>Scheduled releases</span><strong>{releases.filter((item) => item.status === "scheduled").length}</strong></div></aside></div>
   </section>;
 }
 

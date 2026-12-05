@@ -40,6 +40,10 @@ export const releaseInputSchema = z.object({
   name: z.string().trim().min(2).max(100),
   entryIds: z.array(z.string()).min(1, "Choose at least one entry."),
   scheduledAt: z.string().datetime({ offset: true }),
+}).superRefine((value, context) => {
+  if (new Date(value.scheduledAt).getTime() <= Date.now()) {
+    context.addIssue({ code: "custom", message: "Choose a release time in the future.", path: ["scheduledAt"] });
+  }
 });
 
 export function validateRequiredFields(
