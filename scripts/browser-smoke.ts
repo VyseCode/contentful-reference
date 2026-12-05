@@ -37,18 +37,22 @@ async function main() {
     await page.getByRole("button", { name: "Create content type" }).click();
     await page.locator(".modal-card form .form-grid input").nth(0).fill(typeName);
     await page.locator(".builder-row").nth(1).locator('input[type="checkbox"]').first().check();
+    const typeResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/content-types") && response.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Create type" }).click();
+    const typeResponse = await typeResponsePromise;
+    assert.equal(typeResponse.status(), 201, "content type should be created successfully");
+    const createdType = await typeResponse.json() as { _id: string; name: string };
+    contentTypeId = createdType._id;
     await page.getByRole("heading", { name: "Content types", exact: true }).waitFor();
 
-    const createdType = await page.request.get(`${baseURL}/api/content-types`);
-    const contentTypes = await createdType.json() as Array<{ _id: string; name: string }>;
-    contentTypeId = contentTypes.find((type) => type.name === typeName)?._id ?? "";
-    assert.ok(contentTypeId, "created content type should be persisted");
+    assert.equal(createdType.name, typeName, "created content type name should be persisted");
 
     await clickNav(page, "Entries");
     await page.locator(".type-menu-wrap > button").click();
     await page.locator(".type-popover button").filter({ hasText: typeName }).click();
-    await page.getByRole("button", { name: "Create entry" }).click();
+    await page.getByRole("button", { name: "Create entry" }).first().click();
     await page.getByRole("heading", { name: "Entry editor" }).waitFor();
     await page.locator('input[aria-label="Entry title"]').fill(entryTitle);
 
